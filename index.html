@@ -461,7 +461,7 @@
 <header>
   <!-- Build stamp. Bump it whenever this file changes, so one look at the
        page tells you whether what you're using is what you last deployed. -->
-  <h1>🎺 Mallets &amp; Horns — Quick Credit <span class="build">build 12-02a</span></h1>
+  <h1>🎺 Mallets &amp; Horns — Quick Credit <span class="build">build 12-03a</span></h1>
   <div class="track-switch" role="group" aria-label="Which class">
     <button id="trackMs" onclick="setTrack('ms')">Middle School</button>
     <button id="track5th" class="fifth" onclick="setTrack('5th')">5th Grade</button>
@@ -1028,7 +1028,7 @@
     if (list.length === 0) {
       html = '<div class="empty">No students match.</div>';
     } else if (currentSort === 'section') {
-      html = renderGroupedStudents(sectionGroups_(list));
+      html = renderGroupedStudents(sectionGroups_(list), true);   // a Grid per section too (Dec 2026)
     } else if (currentSort === 'day') {
       html = renderGroupedStudents(dayGroups_(list), true);
     } else if (currentSort === 'grade') {
@@ -1165,9 +1165,9 @@
     return groups;
   }
 
-  // `withGrid` adds the yellow GRID button to each header -- only Lesson
-  // Day mode gets it, because a lesson group is the one grouping small
-  // enough, and uniform enough, to work through as a single table.
+  // `withGrid` adds the yellow GRID button to each header -- Lesson Day
+  // groups and Section groups (Dec 2026: sections have no lesson day, and
+  // a section is a natural group to mark off together).
   // Groups are cached by index so the button can name one without
   // stuffing every student's name into an onclick attribute.
   var groupCache = [];

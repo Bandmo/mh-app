@@ -454,7 +454,8 @@
       background: var(--card); border: 1px solid var(--border);
       border-radius: 999px; padding: 2px 8px; margin-left: auto;
     }
-  </style>
+      body.no-xp .xpbit, body.no-xp .xp-badge, body.no-xp .gxp, body.no-xp .lb-xp { display: none !important; }
+</style>
 </head>
 <body>
 
@@ -728,6 +729,7 @@
   function paintTrack_() {
     document.getElementById('trackMs').classList.toggle('on', TRACK === 'ms');
     document.getElementById('track5th').classList.toggle('on', TRACK === '5th');
+    document.body.classList.toggle('no-xp', TRACK === '5th');   // hides every XP figure on the 5th grade tab
   }
   function setTrack(t) {
     if (t === TRACK) return;
@@ -742,7 +744,11 @@
     if (document.getElementById('tabLeaderboard').classList.contains('active')) renderLeaderboard();
   }
   // Level thresholds for the class on screen.
-  function levelsNow_() { return (TRACK === '5th' ? EXTRAS.levels5th : EXTRAS.levels) || []; }
+  // 5th grade has no XP (Dec 2026): benchmark songs are boss fights only, so
+  // there are no XP thresholds to gate them -- an empty list opens every boss.
+  function levelsNow_() { return TRACK === '5th' ? [] : (EXTRAS.levels || []); }
+  // "+10 XP · " in toasts, or nothing on the 5th grade tab.
+  function xpTag_(sign, xp) { return TRACK === '5th' ? '' : sign + xp + ' XP · '; }
   var currentStudent = null;
   var currentQuest = null;
   var currentSection = 'exercise';
@@ -1051,7 +1057,7 @@
       '<div class="student-meta">' +
         '<span class="level-pill">Lv ' + s.level + '</span>' +
         (nAssigned ? '<span class="assign-chip" title="Assigned exercises">⚑ ' + nAssigned + '</span>' : '') +
-        '<span>' + s.xp + ' XP</span>' +
+        '<span class="xpbit">' + s.xp + ' XP</span>' +
       '</div></div>';
   }
 
@@ -1364,8 +1370,8 @@
     if (gridMode === 'assign') { toggleAssignFor_(name, item); return; }
     if (!hasItem_(s, item) && !confirmRequirements_(s, item)) return;
     if (hasItem_(s, item)) {
-      if (!confirm('Uncheck "' + item + '" for ' + name + '?\n\nThis removes ' + xp + ' XP.')) return;
-      showToast('✕ −' + xp + ' XP · ' + name);
+      if (!confirm('Uncheck "' + item + '" for ' + name + '?' + (TRACK === '5th' ? '' : '\n\nThis removes ' + xp + ' XP.'))) return;
+      showToast('✕ ' + xpTag_('−', xp) + name);
       optimisticTap_(s, item, xp, false, function (run) { run.adminUnmark(name, item); });
       return;
     }
@@ -1373,7 +1379,7 @@
         name + ' is ' + short + ' XP short of the level this boss unlocks.\n\n' +
         'Normally they\'d go back and finish exercises they skipped first.\n\n' +
         'Credit it anyway?')) return;
-    showToast('✓ +' + xp + ' XP · ' + name);
+    showToast('✓ ' + xpTag_('+', xp) + name);
     optimisticTap_(s, item, xp, true, function (run) { run.adminMarkOne(name, item); });
   }
 
@@ -1466,8 +1472,8 @@
     document.getElementById('sheetName').textContent = s.student;
     document.getElementById('sheetStats').innerHTML =
       '<div class="stat-chip">Level <b>' + s.level + '</b></div>' +
-      '<div class="stat-chip">Total XP <b>' + s.xp + '</b></div>' +
-      '<div class="stat-chip">XP to next <b>' + s.xpToNext + '</b></div>' +
+      '<div class="stat-chip xpbit">Total XP <b>' + s.xp + '</b></div>' +
+      '<div class="stat-chip xpbit">XP to next <b>' + s.xpToNext + '</b></div>' +
       (nAssigned ? '<div class="stat-chip">Assigned <b>' + nAssigned + '</b></div>' : '') +
       (s.bossReady ? '<div class="stat-chip" style="color:var(--accent-boss); font-weight:700;">BOSS READY</div>' : '') +
       (needsXp_(s) ? '<div class="stat-chip" style="color:var(--accent-manual); font-weight:700;">NEEDS XP</div>' : '') +
@@ -1724,7 +1730,7 @@
         s.student + ' is ' + short + ' XP short of the level this boss unlocks.\n\n' +
         'Normally they\'d go back and finish exercises they skipped first.\n\n' +
         'Credit it anyway?')) return;
-    showToast('✓ +' + xp + ' XP · ' + s.student);
+    showToast('✓ ' + xpTag_('+', xp) + s.student);
     optimisticTap_(s, item, xp, true, function (run) { run.adminMarkOne(s.student, item); });
   }
 
@@ -1733,8 +1739,8 @@
   function uncheckItem(item, row, xp) {
     var s = currentStudent;
     if (!hasItem_(s, item)) return;
-    if (!confirm('Uncheck "' + item + '" for ' + s.student + '?\n\nThis removes ' + xp + ' XP.')) return;
-    showToast('✕ −' + xp + ' XP · ' + s.student);
+    if (!confirm('Uncheck "' + item + '" for ' + s.student + '?' + (TRACK === '5th' ? '' : '\n\nThis removes ' + xp + ' XP.'))) return;
+    showToast('✕ ' + xpTag_('−', xp) + s.student);
     optimisticTap_(s, item, xp, false, function (run) { run.adminUnmark(s.student, item); });
   }
 

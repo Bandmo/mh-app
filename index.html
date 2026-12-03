@@ -43,6 +43,12 @@
       display: flex; align-items: center; gap: 8px;
     }
     .tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+    /* Middle School / 5th Grade switch (Dec 2026): each grade track is its own class. */
+    .track-switch { display: flex; gap: 0; margin-bottom: 10px; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+    .track-switch button { flex: 1; padding: 8px 6px; border: 0; background: var(--card); color: var(--muted);
+      font: inherit; font-weight: 800; font-size: 13.5px; cursor: pointer; }
+    .track-switch button.on { background: #f2b33d; color: #1a1300; }
+    .track-switch button.on.fifth { background: #6aa8ff; color: #071a33; }
     .tab-btn {
       flex: 1; min-width: 72px; padding: 9px 4px; border-radius: 999px;
       border: 1px solid var(--border); background: var(--card);
@@ -455,7 +461,11 @@
 <header>
   <!-- Build stamp. Bump it whenever this file changes, so one look at the
        page tells you whether what you're using is what you last deployed. -->
-  <h1>🎺 Mallets &amp; Horns — Quick Credit <span class="build">build 11-06b</span></h1>
+  <h1>🎺 Mallets &amp; Horns — Quick Credit <span class="build">build 12-02a</span></h1>
+  <div class="track-switch" role="group" aria-label="Which class">
+    <button id="trackMs" onclick="setTrack('ms')">Middle School</button>
+    <button id="track5th" class="fifth" onclick="setTrack('5th')">5th Grade</button>
+  </div>
   <div class="tabs">
     <div class="tab-btn active" id="tabStudents" onclick="switchTab('students')">Students</div>
     <div class="tab-btn" id="tabLeaderboard" onclick="switchTab('leaderboard')">Leaderboard</div>
@@ -696,6 +706,43 @@
 
 <script>
   var DATA = { students: [], curriculum: [], sideQuests: [], maxLevel: 30, jacketNumbers: [] };
+
+  /* ---- Grade track (Dec 2026) -------------------------------------------
+   * 5th graders share the Roster, Log and Curriculum with middle school but
+   * are their own class: own book (Curriculum Book "5th Grade"), own 8-badge
+   * ladder (Levels 5th tab), own TV board. The switch at the top picks which
+   * class this page is working with; everything below only sees that one.
+   * RAW keeps the full server answer so switching needs no reload.
+   * ---------------------------------------------------------------------*/
+  var TRACK = 'ms', RAW = null;
+  try { TRACK = localStorage.getItem('qc-track') === '5th' ? '5th' : 'ms'; } catch (e) {}
+  function trackData_(data) {
+    RAW = data;
+    var d = {};
+    Object.keys(data).forEach(function (k) { d[k] = data[k]; });
+    d.students = (data.students || []).filter(function (s) { return (s.track || 'ms') === TRACK; });
+    d.curriculum = (data.curriculum || []).filter(function (c) { return (c.track || 'ms') === TRACK; });
+    if (data.maxLevelByTrack) d.maxLevel = data.maxLevelByTrack[TRACK] || d.maxLevel;
+    return d;
+  }
+  function paintTrack_() {
+    document.getElementById('trackMs').classList.toggle('on', TRACK === 'ms');
+    document.getElementById('track5th').classList.toggle('on', TRACK === '5th');
+  }
+  function setTrack(t) {
+    if (t === TRACK) return;
+    TRACK = t;
+    try { localStorage.setItem('qc-track', t); } catch (e) {}
+    paintTrack_();
+    ['sheet', 'sqSheet', 'gridSheet'].forEach(function (id) { var el = document.getElementById(id); if (el) el.classList.remove('open'); });
+    var ov = document.getElementById('overlay'); if (ov) ov.classList.remove('open');
+    currentStudent = null;
+    if (RAW) DATA = trackData_(RAW);
+    renderStudents();
+    if (document.getElementById('tabLeaderboard').classList.contains('active')) renderLeaderboard();
+  }
+  // Level thresholds for the class on screen.
+  function levelsNow_() { return (TRACK === '5th' ? EXTRAS.levels5th : EXTRAS.levels) || []; }
   var currentStudent = null;
   var currentQuest = null;
   var currentSection = 'exercise';
@@ -736,14 +783,14 @@
    * two tells you which of the two is holding them back.
    * ---------------------------------------------------------------------*/
   function xpForLevel_(level) {
-    var row = EXTRAS.levels.find(function (l) { return l.level === level; });
+    var row = levelsNow_().find(function (l) { return l.level === level; });
     return row ? row.xp : null;
   }
 
   function xpLevelOf_(s) {
-    if (!EXTRAS.levels.length) return Infinity;  // no thresholds -> never gate
+    if (!levelsNow_().length) return Infinity;  // no thresholds -> never gate
     var best = 1;
-    EXTRAS.levels.forEach(function (l) { if (s.xp >= l.xp && l.level > best) best = l.level; });
+    levelsNow_().forEach(function (l) { if (s.xp >= l.xp && l.level > best) best = l.level; });
     return best;
   }
 
@@ -757,7 +804,7 @@
   // Bosses are cleared but XP is behind -- they can't advance until they go
   // back and finish exercises they skipped.
   function needsXp_(s) {
-    if (!EXTRAS.levels.length) return false;
+    if (!levelsNow_().length) return false;
     return (s.bossLevel || 0) >= xpLevelOf_(s);
   }
 
@@ -833,7 +880,8 @@
     // A server hiccup can hand back nothing; keep whatever is on screen
     // rather than blanking the roster mid-class.
     if (!data || !data.students) { showToast('⚠ Roster didn’t load — tap a student again in a moment'); return; }
-    DATA = data;
+    DATA = trackData_(data);
+    paintTrack_();
     renderStudents();
   }
   function onError(err) {
@@ -842,7 +890,7 @@
   }
   function refreshData(cb) {
     google.script.run.withSuccessHandler(function (data) {
-      if (data && data.students) { DATA = data; rebindCurrent_(); }
+      if (data && data.students) { DATA = trackData_(data); rebindCurrent_(); }
       if (cb) cb();
     }).withFailureHandler(onError).adminData();
   }
@@ -887,7 +935,7 @@
     var startedAt = tapVersion;
     google.script.run.withSuccessHandler(function (data) {
       if (pendingSaves > 0 || tapVersion !== startedAt) { scheduleSync_(); return; }
-      DATA = data;
+      DATA = trackData_(data);
       rebindCurrent_();
       renderAfterTap_();
     }).withFailureHandler(function () { /* try again on the next tap */ }).adminData();
@@ -1399,7 +1447,7 @@
           '<div class="lb-xp">' + s.xp + ' XP</div></div>';
       });
       document.getElementById('leaderboardView').innerHTML = html || '<div class="empty">No XP logged yet.</div>';
-    }).withFailureHandler(onError).getLeaderboard();
+    }).withFailureHandler(onError).getLeaderboard(TRACK);
   }
 
   function openStudent(name) {
@@ -1754,7 +1802,7 @@
       btn.disabled = false;
       btn.textContent = 'Award entire class';
       showToast('Error: ' + (err.message || err));
-    }).adminAwardAll(xp, reason);
+    }).adminAwardAll(xp, reason, TRACK);
   }
 
   function submitUndoBatch() {
